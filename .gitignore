@@ -1,0 +1,6 @@
+/.env*
+/data/
+/backend/target/
+__pycache__/
+*.pyc
+.venv/
