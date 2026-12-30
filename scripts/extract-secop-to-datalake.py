@@ -332,7 +332,7 @@ def compute_price_benchmarks(contracts: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def main() -> None:
+def main() -> tuple[list[float], int, int]:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     token = get_socrata_token()
     contracts_limit = max(10, min(1000, int(os.environ.get("SECOP_CONTRACTS_LIMIT", "200"))))
@@ -344,9 +344,12 @@ def main() -> None:
     raw_contracts = fetch_secop_batch(DATASETS["secop_ii"], limit=contracts_limit)
     raw_tenders = fetch_secop_batch(DATASETS["secop_procesos"], limit=tenders_limit)
 
-    contracts = [clean_contract(c) for c in raw_contracts]
+    unique = {c["id_contrato"]: c for c in raw_contracts if c.get("id_contrato")}
+    contracts = [clean_contract(unique[k]) for k in sorted(unique)]
     normalized_tenders = [t for t in (normalize_tender_ocds(r) for r in raw_tenders) if t is not None]
 
+    normalized_tenders = list({t["ocid"]: t for t in normalized_tenders}.values())
+    normalized_tenders.sort(key=lambda t: (t["deadlineAt"] or "9999", t["ocid"]))
     if not normalized_tenders or not contracts:
         raise ValueError("Missing usable SECOP records")
 
@@ -371,6 +374,7 @@ def main() -> None:
     )
 
     print(f"SECOP II: {len(contracts)} contracts, {len(normalized_tenders)} processes")
+    return [c["valor"] for c in contracts], len(raw_contracts), len(raw_tenders)
 
 
 if __name__ == "__main__":

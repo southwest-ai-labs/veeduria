@@ -1,3 +1,7 @@
+pub mod benford;
+
+pub use benford::{analyze_benford, BenfordAnalysis, MIN_BENFORD_SAMPLE};
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

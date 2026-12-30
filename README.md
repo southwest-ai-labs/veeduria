@@ -1,6 +1,21 @@
 # VeedurIA | Contratación pública en Colombia
 
-Este núcleo permite revisar una muestra reciente de SECOP II sin cuentas ni servicios de pago. Incluye un extractor Python y una biblioteca Rust independiente. La aplicación web y los servicios de producción quedan fuera de esta primera entrega.
+Este núcleo permite revisar una muestra reciente de SECOP II sin cuentas ni servicios de pago. Incluye un extractor Python, análisis Rust, una API local y un sitio estático Astro con Svelte 5.
+
+## Ejecución diaria
+
+Con Python 3.11+, Rust estable y Node 24, desde la raíz:
+
+```sh
+python scripts/daily.py
+npm --prefix frontend ci
+npm --prefix frontend run build
+python scripts/serve.py
+```
+
+El sitio se genera en `frontend/dist`. Use `npm --prefix frontend run preview` para explorarlo. El servidor Python ofrece consultas de solo lectura en `http://127.0.0.1:8000/api/stats`, `/api/tenders`, `/api/entities` y `/api/benchmarks`. El endpoint local `/api/mcp` admite inicialización, catálogo y llamadas de herramientas (2025-03-26). No exponga el servidor de desarrollo a Internet.
+
+Consulte el [plan de operación](docs/PLAN.md) y las [ejecuciones](https://github.com/southwest-ai-labs/veeduria/actions/workflows/secop.yml).
 
 ## Reproducir el análisis
 
@@ -31,4 +46,4 @@ Los resultados se guardan localmente. Revise los textos libres y los enlaces de 
 
 ## Procedencia
 
-Adaptación del trabajo de SouthWest AI Labs y colaboradores de VeedurIA, incluidos beri y Brahyan Belalcazar. Se conserva el texto de licencia recibido. Su encabezado identifica otro producto y requiere aclaración antes de abrir el repositorio.
+Adaptación del trabajo de SouthWest AI Labs y colaboradores de VeedurIA, incluidos beri y Brahyan Belalcazar. Véanse [NOTICE](NOTICE) y [AGPL-3.0-only](LICENSE).

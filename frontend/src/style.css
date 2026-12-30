@@ -1,0 +1,39 @@
+﻿:root {
+  color-scheme: dark;
+  --swal-font: system-ui, sans-serif;
+  --swal-text: #f2f6fc;
+  --swal-text-secondary: #bfcedb;
+  --swal-surface: #182c3b;
+  --swal-border: #304553;
+  --swal-success: #65e7bf;
+  background: #091620;
+  color: var(--swal-text);
+  font: 1rem/1.55 var(--swal-font);
+}
+body { margin: auto; width: min(92%, 66rem) }
+header, article { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1.35rem 0; border-bottom:1px solid var(--swal-border) }
+header { margin-bottom:3rem }
+header strong { font-size:1.5rem; letter-spacing:-.05em }
+a, span, small { color:var(--swal-success); text-underline-offset:.25em }
+small { letter-spacing:.16em; font-weight:bold }
+h1 { font-size:clamp(2.3rem,6vw,4.4rem); line-height:1.06; letter-spacing:-.05em; margin:.6rem 0 }
+h2 { font-size:1.35rem; margin:1rem 0 }
+h3, p { margin:.35rem 0 }
+p, dt, footer { color:var(--swal-text-secondary) }
+dl { display:grid; grid-template-columns:repeat(4,1fr); gap:1px; margin:2rem 0 3rem; background:var(--swal-border); border:1px solid var(--swal-border); border-radius:1rem; overflow:hidden }
+dl div { display:flex; flex-direction:column-reverse; justify-content:end; background:#102331; padding:1rem }
+dd { margin:0; font-size:2rem; font-weight:650; font-variant-numeric:tabular-nums }
+input, button { border-radius:.65rem; padding:.85rem 1rem; font:inherit }
+input { width:100%; background:var(--swal-surface); border:1px solid #647e90; color:inherit }
+input::placeholder { color:#bac8d7 }
+button { display:block; margin:2rem auto; background:var(--swal-success); color:#092133; border:none; cursor:pointer; font-weight:bold }
+:focus-visible { outline:3px solid #ffd378; outline-offset:3px }
+article div:last-child { text-align:right }
+article p, footer, dt { font-size:.92rem }
+footer { padding:3rem 0 }
+@media(max-width:670px) {
+  dl { grid-template-columns:1fr 1fr }
+  article { display:block }
+  article div:last-child { text-align:left; margin-top:.7rem }
+  header { font-size:.88rem }
+}

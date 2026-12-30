@@ -1,0 +1,12 @@
+{
+  "name": "veeduria-ciudadana",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "astro dev", "build": "astro build", "preview": "astro preview" },
+  "dependencies": {
+    "@astrojs/svelte": "^9.0.1",
+    "@swal/ui": "0.2.0",
+    "astro": "^7.1.5",
+    "svelte": "^5.55.7"
+  }
+}

@@ -1,0 +1,33 @@
+﻿---
+import Search from '../Search.svelte'
+import { loadSample } from '../data.mjs'
+import '../style.css'
+const { rows, dates, metrics } = await loadSample()
+const format = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' })
+---
+<!doctype html>
+<html lang="es-CO">
+  <head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>VeedurIA · Contratación pública en Colombia</title>
+  </head>
+  <body>
+    <header><strong>Veedur<span>IA</span></strong><a href="#fuentes">Fuentes y alcance ↓</a></header>
+    <main>
+      <small>COLOMBIA / SECOP II</small>
+      <h1>Contratación pública</h1>
+      <p>Muestra de procesos y contratos extraída el {format.format(dates[0])} (Bogotá).</p>
+      <dl>{metrics.map(([label, value]) => <div><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      <Search client:load {rows}/>
+    </main>
+    <footer id="fuentes">
+      <h2>Fuentes y alcance</h2>
+      <p>Datos Abiertos de Colombia · SECOP II · Horas de extracción en Bogotá</p>
+      <p><a href="https://www.datos.gov.co/d/p6dx-8zbt">Procesos</a> · {format.format(dates[0])}. Se incluyen identificadores CO1.REQ válidos. Se omiten textos libres por privacidad. Verifica los plazos y el estado en la fuente.</p>
+      <p><a href="https://www.datos.gov.co/d/jbjy-vk9h">Contratos</a> · Entidades por nombre normalizado ({format.format(dates[1])}) y montos totales positivos agrupados por categoría o sector ({format.format(dates[2])}).</p>
+      <p>Las muestras son independientes y no representan el total nacional.</p>
+      <a href="/swal.txt">Créditos y licencia de @swal/ui</a>
+    </footer>
+  </body>
+</html>
