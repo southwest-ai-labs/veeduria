@@ -181,6 +181,8 @@ def clean_contract(raw: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": str(contract_id),
         "entidad": str(entity),
+        "nitEntidad": str(raw.get("nit_entidad") or "").strip(),
+        "codigoEntidad": str(raw.get("codigo_entidad") or "").strip(),
         "objeto": str(obj),
         "valor": val,
         "moneda": "COP",
@@ -209,6 +211,8 @@ def normalize_tender_ocds(raw: dict[str, Any]) -> dict[str, Any] | None:
         "sourcePortal": "SECOP_II",
         "jurisdiction": "CO",
         "buyerName": str(raw.get("entidad") or "Entidad Pública CO").strip()[:180],
+        "nitEntidad": str(raw.get("nit_entidad") or "").strip(),
+        "codigoEntidad": str(raw.get("codigo_entidad") or "").strip(),
         "title": title[:260],
         "modality": str(raw.get("modalidad_de_contratacion") or "Proceso SECOP II").strip()[:120],
         "budgetAmount": parse_numeric(raw.get("precio_base")),
