@@ -2,8 +2,20 @@
 import Search from '../Search.svelte'
 import { loadSample } from '../data.mjs'
 import '../style.css'
-const { rows, dates, metrics } = await loadSample()
+const { rows, dates, metrics, benford, longitudinal, topBenchmarks } = await loadSample()
 const format = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' })
+const money = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
+const metaDescription = 'Observatorio ciudadano de contratación pública SECOP II en Colombia: buscador de procesos, análisis de Ley de Benford en Rust, analítica longitudinal y servidor MCP 2026-07-28.'
+const mcpExample = [
+  'python scripts/serve.py --port 8000',
+  '',
+  'curl -s -X POST "$VEEDURIA_MCP_URL/api/mcp" \\',
+  '  -H "Content-Type: application/json" \\',
+  '  -H "MCP-Protocol-Version: 2026-07-28" \\',
+  '  -H "Mcp-Method: tools/call" \\',
+  '  -H "Mcp-Name: stats" \\',
+  '  -d \'{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"stats","arguments":{}}}\''
+].join('\n')
 ---
 <!doctype html>
 <html lang="es-CO">
@@ -11,15 +23,141 @@ const format = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', da
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1"/>
     <title>VeedurIA · Contratación pública en Colombia</title>
+    <meta name="description" content={metaDescription}/>
+    <meta name="theme-color" content="#091620"/>
+    <meta property="og:type" content="website"/>
+    <meta property="og:locale" content="es_CO"/>
+    <meta property="og:site_name" content="VeedurIA"/>
+    <meta property="og:title" content="VeedurIA · Contratación pública en Colombia"/>
+    <meta property="og:description" content={metaDescription}/>
+    <meta name="twitter:card" content="summary"/>
+    <meta name="twitter:title" content="VeedurIA · Contratación pública en Colombia"/>
+    <meta name="twitter:description" content={metaDescription}/>
   </head>
   <body>
-    <header><strong>Veedur<span>IA</span></strong><a href="#fuentes">Fuentes y alcance ↓</a></header>
+    <header>
+      <strong>Veedur<span>IA</span></strong>
+      <nav aria-label="Secciones principales">
+        <a href="#buscar">Procesos</a>
+        <a href="#benford">Benford</a>
+        <a href="#longitudinal">Longitudinal</a>
+        <a href="#mcp">MCP 2026-07-28</a>
+        <a href="#fuentes">Fuentes ↓</a>
+      </nav>
+    </header>
     <main>
-      <small>COLOMBIA / SECOP II</small>
-      <h1>Contratación pública</h1>
-      <p>Muestra de procesos y contratos extraída el {format.format(dates[0])} (Bogotá).</p>
-      <dl>{metrics.map(([label, value]) => <div><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-      <Search client:load {rows}/>
+      <section id="buscar">
+        <small>COLOMBIA / SECOP II</small>
+        <h1>Contratación pública</h1>
+        <p>Muestra de procesos y contratos extraída el {format.format(dates[0])} (Bogotá).</p>
+        <dl>{metrics.map(([label, value]) => <div><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        <Search client:load {rows}/>
+      </section>
+
+      <section id="benford" class="block">
+        <small>MOTOR ESTADÍSTICO EN RUST</small>
+        <h2>Ley de Benford sobre montos contractuales</h2>
+        {benford ? (
+          <>
+            <p>Distribución observada del primer dígito significativo frente a la curva teórica de Benford (<code>analysis.json</code>).</p>
+            <dl class="compact-dl">
+              <div><dt>Muestra válida</dt><dd>{benford.sampleSize}</dd></div>
+              <div><dt>Excluidos</dt><dd>{benford.excluded}</dd></div>
+              <div><dt>Chi-cuadrado</dt><dd>{benford.chiSquare ?? 'N/A'}</dd></div>
+              <div><dt>Valor p</dt><dd>{benford.pValue ?? 'N/A'}</dd></div>
+            </dl>
+            <div class="benford-legend" aria-label="Leyenda de barras">
+              <span><i class="swatch swatch-obs"></i> Observado (%)</span>
+              <span><i class="swatch swatch-exp"></i> Esperado Benford (%)</span>
+            </div>
+            <div class="benford-grid">
+              {benford.digits.map((d) => (
+                <div class="benford-row">
+                  <div class="benford-digit">Dígito {d.digit}</div>
+                  <div class="bar-stack" aria-label={`Dígito ${d.digit}: observado ${d.observedPct}%, esperado ${d.expectedPct}%`}>
+                    <div class="bar-track"><div class="bar-obs" style={`width:${Math.min(100, d.observedPct * 2.5)}%`}></div></div>
+                    <div class="bar-track bar-track-thin"><div class="bar-exp" style={`width:${Math.min(100, d.expectedPct * 2.5)}%`}></div></div>
+                  </div>
+                  <div class="benford-nums">
+                    <strong>{d.observedPct}%</strong> vs {d.expectedPct}%
+                    <small> ({d.observed} / {d.expected})</small>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p class="note">
+              {benford.sampleSize < benford.minSample
+                ? `Muestra inferior al umbral mínimo (${benford.minSample} contratos válidos): se omiten chi-cuadrado y valor p para evitar falsos positivos.`
+                : 'La prueba de Benford es un tamizaje estadístico exploratorio y no constituye prueba de irregularidad por sí sola.'}
+            </p>
+          </>
+        ) : (
+          <p class="note">Aún no hay archivo <code>analysis.json</code> generado en esta compilación.</p>
+        )}
+      </section>
+
+      <section id="longitudinal" class="block">
+        <small>IDENTIDAD ESTABLE Y REFERENCIAS DE PRECIOS</small>
+        <h2>Analítica longitudinal y benchmarks UNSPSC</h2>
+        {longitudinal ? (
+          <>
+            <p>Seguimiento por identificadores estables (<code>CO-NIT</code> / <code>CO-SECOP-ENT</code>) y segmentación comparable por modalidad y código UNSPSC.</p>
+            <dl class="compact-dl">
+              <div><dt>Cobertura ID estable</dt><dd>{longitudinal.stableIdCoverage}%</dd></div>
+              <div><dt>Entidades únicas</dt><dd>{longitudinal.uniqueEntities}</dd></div>
+              <div><dt>Segmentos comparables</dt><dd>{longitudinal.comparableSegmentCount}</dd></div>
+              <div><dt>Omitidos (n &lt; {longitudinal.minGroupSize})</dt><dd>{longitudinal.omittedSmallGroupCount}</dd></div>
+            </dl>
+            <p class="note">Cambios de nombre detectados: {longitudinal.nameDriftCount} · Colisiones de nombre normalizado: {longitudinal.nameCollisionCount}.</p>
+          </>
+        ) : (
+          <p>El modelo longitudinal normaliza entidades mediante <code>CO-NIT</code> / <code>CO-SECOP-ENT</code> y omite segmentos con menos de 15 contratos para evitar comparaciones sesgadas. A continuación se muestran los grupos UNSPSC con mayor muestra en <code>price_benchmarks.json</code>.</p>
+        )}
+        {topBenchmarks.length > 0 && (
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Categoría</th>
+                  <th>Contratos</th>
+                  <th>P25 (COP)</th>
+                  <th>Mediana (COP)</th>
+                  <th>P75 (COP)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {topBenchmarks.map((b) => (
+                  <tr>
+                    <td><code>{b.bucket}</code></td>
+                    <td>{b.sampleCount}</td>
+                    <td>{money.format(b.p25Amount)}</td>
+                    <td><strong>{money.format(b.medianAmount)}</strong></td>
+                    <td>{money.format(b.p75Amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section id="mcp" class="block">
+        <small>INTEROPERABILIDAD PARA AGENTES</small>
+        <h2>Guía de conexión MCP 2026-07-28</h2>
+        <p>VeedurIA expone un servidor MCP local de solo lectura en <code>POST /api/mcp</code> (alias <code>/mcp</code>) compatible con <code>2026-07-28</code> y respaldo para <code>2025-11-25</code> y <code>2025-06-18</code>.</p>
+        <div class="mcp-cards">
+          <div class="mcp-card">
+            <h3>Cabeceras y descubrimiento</h3>
+            <p>Envía <code>MCP-Protocol-Version: 2026-07-28</code> junto con <code>Mcp-Method</code> y <code>Mcp-Name</code>. Métodos soportados: <code>server/discover</code>, <code>ping</code>, <code>tools/list</code> y <code>tools/call</code>.</p>
+          </div>
+          <div class="mcp-card">
+            <h3>Herramientas de solo lectura</h3>
+            <p>Todas declaran <code>readOnlyHint: true</code> y devuelven agregados sin PII: <code>stats</code>, <code>tenders</code>, <code>entities</code> y <code>benchmarks</code>.</p>
+          </div>
+        </div>
+        <pre><code>{mcpExample}</code></pre>
+        <p class="note">Define <code>VEEDURIA_MCP_URL</code> apuntando a tu instancia local (puerto <code>8000</code> por defecto) antes de ejecutar el ejemplo.</p>
+      </section>
     </main>
     <footer id="fuentes">
       <h2>Fuentes y alcance</h2>
