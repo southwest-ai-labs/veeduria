@@ -10,6 +10,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 extract = importlib.import_module("extract-secop-to-datalake")
+incremental = importlib.import_module("incremental")
+longitudinal_analytics = importlib.import_module("longitudinal_analytics")
+
+INCREMENTAL_SEED_FILES = (
+    "incremental_state.json",
+    "contracts_ledger.json",
+    "tenders_ledger.json",
+)
 
 
 def daily():
@@ -19,6 +27,10 @@ def daily():
     archive = target / "history" / now.strftime("%Y-%m-%d") / now.strftime("%H%M%S%f")
     with TemporaryDirectory(dir=target) as tmp:
         stage = Path(tmp)
+        for seed_name in INCREMENTAL_SEED_FILES:
+            seed_path = target / seed_name
+            if seed_path.exists():
+                shutil.copy2(seed_path, stage / seed_name)
         extract.OUTPUT_DIR = stage
         try:
             amounts, raw_contracts, raw_tenders = extract.main()
@@ -39,6 +51,19 @@ def daily():
         if analysis["sample_size"] + analysis["excluded"] != len(amounts):
             raise ValueError("Analysis counts differ")
         (stage / "analysis.json").write_text(json.dumps(analysis, indent=2), encoding="utf8")
+
+        inc_summary = incremental.run_incremental(output_dir=stage, now=now)
+        metrics["ledgerContracts"] = inc_summary["datasets"]["secop_ii"]["counts"]["total"]
+        metrics["ledgerTenders"] = inc_summary["datasets"]["secop_procesos"]["counts"]["total"]
+
+        longitudinal = longitudinal_analytics.run_longitudinal_analytics(
+            input_dir=stage,
+            output_path=stage / "longitudinal_analytics.json",
+        )
+        metrics["longitudinalEntities"] = longitudinal["entityValidation"]["uniqueEntities"]
+        metrics["comparableSegments"] = longitudinal["segmentation"]["comparableSegmentCount"]
+        metrics["omittedSmallGroups"] = longitudinal["segmentation"]["omittedSmallGroupCount"]
+
         files = sorted(stage.glob("*.json"))
         manifest = dict(startedAt=now.isoformat(), generatedAt=datetime.now(timezone.utc).isoformat(),
                         counts=metrics, sha256={f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in files})
