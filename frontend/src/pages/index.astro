@@ -1,171 +1,210 @@
-﻿---
-import Search from '../Search.svelte'
-import { loadSample } from '../data.mjs'
-import '../style.css'
-const { rows, dates, metrics, benford, longitudinal, topBenchmarks } = await loadSample()
-const format = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short' })
-const money = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
-const metaDescription = 'Observatorio ciudadano de contratación pública SECOP II en Colombia: buscador de procesos, análisis de Ley de Benford en Rust, analítica longitudinal y servidor MCP 2026-07-28.'
-const mcpExample = [
-  'python scripts/serve.py --port 8000',
-  '',
-  'curl -s -X POST "$VEEDURIA_MCP_URL/api/mcp" \\',
-  '  -H "Content-Type: application/json" \\',
-  '  -H "MCP-Protocol-Version: 2026-07-28" \\',
-  '  -H "Mcp-Method: tools/call" \\',
-  '  -H "Mcp-Name: stats" \\',
-  '  -d \'{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"stats","arguments":{}}}\''
-].join('\n')
 ---
-<!doctype html>
-<html lang="es-CO">
-  <head>
-    <meta charset="utf-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
-    <title>VeedurIA · Contratación pública en Colombia</title>
-    <meta name="description" content={metaDescription}/>
-    <meta name="theme-color" content="#091620"/>
-    <meta property="og:type" content="website"/>
-    <meta property="og:locale" content="es_CO"/>
-    <meta property="og:site_name" content="VeedurIA"/>
-    <meta property="og:title" content="VeedurIA · Contratación pública en Colombia"/>
-    <meta property="og:description" content={metaDescription}/>
-    <meta name="twitter:card" content="summary"/>
-    <meta name="twitter:title" content="VeedurIA · Contratación pública en Colombia"/>
-    <meta name="twitter:description" content={metaDescription}/>
-  </head>
-  <body>
-    <header>
-      <strong>Veedur<span>IA</span></strong>
-      <nav aria-label="Secciones principales">
-        <a href="#buscar">Procesos</a>
-        <a href="#benford">Benford</a>
-        <a href="#longitudinal">Longitudinal</a>
-        <a href="#mcp">MCP 2026-07-28</a>
-        <a href="#fuentes">Fuentes ↓</a>
-      </nav>
-    </header>
-    <main>
-      <section id="buscar">
-        <small>COLOMBIA / SECOP II</small>
-        <h1>Contratación pública</h1>
-        <p>Muestra de procesos y contratos extraída el {format.format(dates[0])} (Bogotá).</p>
-        <dl>{metrics.map(([label, value]) => <div><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-        <Search client:load {rows}/>
-      </section>
+import Layout from '../layouts/Layout.astro'
+import TelemetryWall from '../components/TelemetryWall.svelte'
+import { loadSample } from '../data.mjs'
 
-      <section id="benford" class="block">
-        <small>MOTOR ESTADÍSTICO EN RUST</small>
-        <h2>Ley de Benford sobre montos contractuales</h2>
-        {benford ? (
-          <>
-            <p>Distribución observada del primer dígito significativo frente a la curva teórica de Benford (<code>analysis.json</code>).</p>
-            <dl class="compact-dl">
-              <div><dt>Muestra válida</dt><dd>{benford.sampleSize}</dd></div>
-              <div><dt>Excluidos</dt><dd>{benford.excluded}</dd></div>
-              <div><dt>Chi-cuadrado</dt><dd>{benford.chiSquare ?? 'N/A'}</dd></div>
-              <div><dt>Valor p</dt><dd>{benford.pValue ?? 'N/A'}</dd></div>
-            </dl>
-            <div class="benford-legend" aria-label="Leyenda de barras">
-              <span><i class="swatch swatch-obs"></i> Observado (%)</span>
-              <span><i class="swatch swatch-exp"></i> Esperado Benford (%)</span>
-            </div>
-            <div class="benford-grid">
-              {benford.digits.map((d) => (
-                <div class="benford-row">
-                  <div class="benford-digit">Dígito {d.digit}</div>
-                  <div class="bar-stack" aria-label={`Dígito ${d.digit}: observado ${d.observedPct}%, esperado ${d.expectedPct}%`}>
-                    <div class="bar-track"><div class="bar-obs" style={`width:${Math.min(100, d.observedPct * 2.5)}%`}></div></div>
-                    <div class="bar-track bar-track-thin"><div class="bar-exp" style={`width:${Math.min(100, d.expectedPct * 2.5)}%`}></div></div>
-                  </div>
-                  <div class="benford-nums">
-                    <strong>{d.observedPct}%</strong> vs {d.expectedPct}%
-                    <small> ({d.observed} / {d.expected})</small>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p class="note">
-              {benford.sampleSize < benford.minSample
-                ? `Muestra inferior al umbral mínimo (${benford.minSample} contratos válidos): se omiten chi-cuadrado y valor p para evitar falsos positivos.`
-                : 'La prueba de Benford es un tamizaje estadístico exploratorio y no constituye prueba de irregularidad por sí sola.'}
-            </p>
-          </>
-        ) : (
-          <p class="note">Aún no hay archivo <code>analysis.json</code> generado en esta compilación.</p>
-        )}
-      </section>
+const { rows, dates, metrics, summary, benford, longitudinal, topBenchmarks } = await loadSample()
+const formatDate = new Intl.DateTimeFormat('es-CO', {
+  timeZone: 'America/Bogota',
+  dateStyle: 'medium',
+  timeStyle: 'short'
+})
+const formatCop = new Intl.NumberFormat('es-CO', {
+  style: 'currency',
+  currency: 'COP',
+  maximumFractionDigits: 0
+})
+const snapshotLabel = `${formatDate.format(dates[0])} (Bogotá)`
+const secopBase = 'https://www.datos.gov.co/resource/p6dx-8zbt.json?id_del_proceso='
+---
 
-      <section id="longitudinal" class="block">
-        <small>IDENTIDAD ESTABLE Y REFERENCIAS DE PRECIOS</small>
-        <h2>Analítica longitudinal y benchmarks UNSPSC</h2>
-        {longitudinal ? (
-          <>
-            <p>Seguimiento por identificadores estables (<code>CO-NIT</code> / <code>CO-SECOP-ENT</code>) y segmentación comparable por modalidad y código UNSPSC.</p>
-            <dl class="compact-dl">
-              <div><dt>Cobertura ID estable</dt><dd>{longitudinal.stableIdCoverage}%</dd></div>
-              <div><dt>Entidades únicas</dt><dd>{longitudinal.uniqueEntities}</dd></div>
-              <div><dt>Segmentos comparables</dt><dd>{longitudinal.comparableSegmentCount}</dd></div>
-              <div><dt>Omitidos (n &lt; {longitudinal.minGroupSize})</dt><dd>{longitudinal.omittedSmallGroupCount}</dd></div>
-            </dl>
-            <p class="note">Cambios de nombre detectados: {longitudinal.nameDriftCount} · Colisiones de nombre normalizado: {longitudinal.nameCollisionCount}.</p>
-          </>
-        ) : (
-          <p>El modelo longitudinal normaliza entidades mediante <code>CO-NIT</code> / <code>CO-SECOP-ENT</code> y omite segmentos con menos de 15 contratos para evitar comparaciones sesgadas. A continuación se muestran los grupos UNSPSC con mayor muestra en <code>price_benchmarks.json</code>.</p>
-        )}
-        {topBenchmarks.length > 0 && (
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Categoría</th>
-                  <th>Contratos</th>
-                  <th>P25 (COP)</th>
-                  <th>Mediana (COP)</th>
-                  <th>P75 (COP)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {topBenchmarks.map((b) => (
-                  <tr>
-                    <td><code>{b.bucket}</code></td>
-                    <td>{b.sampleCount}</td>
-                    <td>{money.format(b.p25Amount)}</td>
-                    <td><strong>{money.format(b.medianAmount)}</strong></td>
-                    <td>{money.format(b.p75Amount)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+<Layout
+  title="Observatorio Cívico de Contratación Pública"
+  activePath="/"
+  snapshotLabel={snapshotLabel}
+>
+  <section class="hero">
+    <div class="hero-top">
+      <span class="eyebrow">
+        <span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">public</span>
+        SECOP II · OCDS · TELEMETRÍA CÍVICA ABIERTA
+      </span>
+      <span class="badge badge-neutral mono-sm">Corte: {snapshotLabel}</span>
+    </div>
 
-      <section id="mcp" class="block">
-        <small>INTEROPERABILIDAD PARA AGENTES</small>
-        <h2>Guía de conexión MCP 2026-07-28</h2>
-        <p>VeedurIA expone un servidor MCP local de solo lectura en <code>POST /api/mcp</code> (alias <code>/mcp</code>) compatible con <code>2026-07-28</code> y respaldo para <code>2025-11-25</code> y <code>2025-06-18</code>.</p>
-        <div class="mcp-cards">
-          <div class="mcp-card">
-            <h3>Cabeceras y descubrimiento</h3>
-            <p>Envía <code>MCP-Protocol-Version: 2026-07-28</code> junto con <code>Mcp-Method</code> y <code>Mcp-Name</code>. Métodos soportados: <code>server/discover</code>, <code>ping</code>, <code>tools/list</code> y <code>tools/call</code>.</p>
-          </div>
-          <div class="mcp-card">
-            <h3>Herramientas de solo lectura</h3>
-            <p>Todas declaran <code>readOnlyHint: true</code> y devuelven agregados sin PII: <code>stats</code>, <code>tenders</code>, <code>entities</code> y <code>benchmarks</code>.</p>
-          </div>
+    <h1 class="display-lg">
+      Inteligencia Cívica y Auditoría Abierta sobre la Contratación Pública
+    </h1>
+    <p class="body-lg hero-lead">
+      Muestra verificable de procesos y contratos públicos extraída directamente de Datos Abiertos (SECOP II),
+      auditada con motor estadístico en Rust (Ley de Benford), seguimiento longitudinal por identificador estable
+      y servidor MCP <code>2026-07-28</code> de solo lectura.
+    </p>
+
+    <div class="chip-row" style="margin-top:20px;">
+      <a href="#muro-telemetria" class="btn btn-primary">
+        <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">radar</span>
+        Explorar muro contractual
+      </a>
+      <a href="/benford" class="btn btn-secondary">
+        <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">bar_chart</span>
+        Ley de Benford (Rust)
+      </a>
+      <a href="/api-mcp" class="btn btn-secondary">
+        <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">terminal</span>
+        Conectar vía MCP
+      </a>
+    </div>
+  </section>
+
+  <section aria-label="Indicadores clave de la muestra" class="kpi-grid">
+    {metrics.map(([label, value], i) => (
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <span>{label}</span>
+          <span class="material-symbols-outlined" style="font-size:18px; color:var(--primary);" aria-hidden="true">
+            {['description', 'account_balance', 'gavel', 'category'][i]}
+          </span>
         </div>
-        <pre><code>{mcpExample}</code></pre>
-        <p class="note">Define <code>VEEDURIA_MCP_URL</code> apuntando a tu instancia local (puerto <code>8000</code> por defecto) antes de ejecutar el ejemplo.</p>
-      </section>
-    </main>
-    <footer id="fuentes">
-      <h2>Fuentes y alcance</h2>
-      <p>Datos Abiertos de Colombia · SECOP II · Horas de extracción en Bogotá</p>
-      <p><a href="https://www.datos.gov.co/d/p6dx-8zbt">Procesos</a> · {format.format(dates[0])}. Se incluyen identificadores CO1.REQ válidos. Se omiten textos libres por privacidad. Verifica los plazos y el estado en la fuente.</p>
-      <p><a href="https://www.datos.gov.co/d/jbjy-vk9h">Contratos</a> · Entidades por nombre normalizado ({format.format(dates[1])}) y montos totales positivos agrupados por categoría o sector ({format.format(dates[2])}).</p>
-      <p>Las muestras son independientes y no representan el total nacional.</p>
-      <a href="/swal.txt">Créditos y licencia de @swal/ui</a>
-    </footer>
-  </body>
-</html>
+        <div class="kpi-value">{value}</div>
+        <div class="kpi-meta">
+          {[
+            `${summary.regionsCovered} departamentos con registro`,
+            `${summary.elevatedRiskCount} con riesgo medio/alto`,
+            `${formatCop.format(summary.totalContractValue)} acumulados`,
+            `Completitud OCDS: ${summary.completenessPct}%`
+          ][i]}
+        </div>
+      </div>
+    ))}
+  </section>
+
+  <section id="muro-telemetria" class="section">
+    <div class="section-header">
+      <div>
+        <span class="eyebrow">VIGILANCIA EN VIVO · p6dx-8zbt</span>
+        <h2 class="headline-lg">Muro de Observación Contractual</h2>
+      </div>
+      <a href="/diagnostico" class="btn btn-secondary">Ver diagnóstico territorial →</a>
+    </div>
+
+    <TelemetryWall client:load {rows} {secopBase} />
+  </section>
+
+  <section class="section">
+    <div class="section-header">
+      <div>
+        <span class="eyebrow">AUDITORÍA ESTADÍSTICA VERIFICABLE</span>
+        <h2 class="headline-lg">Módulo de Forense Estadística</h2>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <article class="card">
+        <div class="card-band">
+          <span class="badge badge-primary mono-sm">Rust · backend/src/benford.rs</span>
+          <span class="mono-sm" style="color:var(--on-surface-variant);">
+            {benford ? `n = ${benford.sampleSize} · p = ${benford.pValue ?? 'N/A'}` : 'Sin snapshot'}
+          </span>
+        </div>
+        <div class="card-body">
+          <h3 class="headline-md">Ley de Benford · Primer Dígito</h3>
+          <p class="body-md" style="margin:10px 0 16px;">
+            Contraste chi-cuadrado (χ²) entre la distribución observada del primer dígito significativo en montos
+            contractuales y la ley logarítmica teórica.
+          </p>
+          {benford && (
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:18px;">
+              <div style="padding:10px 12px; border-radius:8px; background:var(--surface-container);">
+                <div class="label-sm" style="color:var(--outline);">Muestra</div>
+                <div class="mono-md" style="font-weight:700;">{benford.sampleSize}</div>
+              </div>
+              <div style="padding:10px 12px; border-radius:8px; background:var(--surface-container);">
+                <div class="label-sm" style="color:var(--outline);">Chi-cuadrado</div>
+                <div class="mono-md" style="font-weight:700;">{benford.chiSquare ?? 'N/A'}</div>
+              </div>
+              <div style="padding:10px 12px; border-radius:8px; background:var(--surface-container);">
+                <div class="label-sm" style="color:var(--outline);">p-valor</div>
+                <div class="mono-md" style="font-weight:700;">{benford.pValue ?? 'N/A'}</div>
+              </div>
+            </div>
+          )}
+          <a href="/benford" class="btn btn-primary">Abrir auditoría Benford →</a>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-band">
+          <span class="badge badge-teal mono-sm">CO-NIT · CO-SECOP-ENT · UNSPSC</span>
+          <span class="mono-sm" style="color:var(--on-surface-variant);">
+            {longitudinal ? `${longitudinal.comparableSegmentCount} segmentos` : `${topBenchmarks.length} benchmarks UNSPSC`}
+          </span>
+        </div>
+        <div class="card-body">
+          <h3 class="headline-md">Concentración Longitudinal</h3>
+          <p class="body-md" style="margin:10px 0 16px;">
+            Seguimiento de entidades por identificador estable, ratio de contratación directa y distribución
+            de precios de referencia (P25, mediana y P75) por categoría UNSPSC.
+          </p>
+          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:18px;">
+            <div style="padding:10px 12px; border-radius:8px; background:var(--surface-container);">
+              <div class="label-sm" style="color:var(--outline);">Entidades</div>
+              <div class="mono-md" style="font-weight:700;">{longitudinal ? longitudinal.uniqueEntities : metrics[1][1]}</div>
+            </div>
+            <div style="padding:10px 12px; border-radius:8px; background:var(--surface-container);">
+              <div class="label-sm" style="color:var(--outline);">Directa ≥ 80%</div>
+              <div class="mono-md" style="font-weight:700;">{summary.directEntitiesCount}</div>
+            </div>
+            <div style="padding:10px 12px; border-radius:8px; background:var(--surface-container);">
+              <div class="label-sm" style="color:var(--outline);">Benchmarks</div>
+              <div class="mono-md" style="font-weight:700;">{topBenchmarks.length}</div>
+            </div>
+          </div>
+          <a href="/longitudinal" class="btn btn-secondary">Explorar análisis longitudinal →</a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-header">
+      <div>
+        <span class="eyebrow">INTEROPERABILIDAD PARA INVESTIGADORES Y AGENTES</span>
+        <h2 class="headline-lg">Datos Abiertos y Protocolo MCP</h2>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-band">
+          <span class="badge badge-teal mono-sm">MCP 2026-07-28</span>
+          <span class="mono-sm" style="color:var(--outline);">readOnlyHint: true</span>
+        </div>
+        <div class="card-body">
+          <h3 class="title-md">Servidor MCP local y datasets públicos</h3>
+          <p class="body-md" style="margin:8px 0 16px;">
+            Conecta agentes de investigación, notebooks o scripts directamente al datalake de VeedurIA mediante
+            <code>POST /api/mcp</code> con herramientas de solo lectura (<code>stats</code>, <code>tenders</code>,
+            <code>entities</code>, <code>benchmarks</code>) y sin exposición de datos personales.
+          </p>
+          <a href="/api-mcp" class="btn btn-secondary">Ver documentación API y MCP →</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-band">
+          <span class="badge badge-primary mono-sm">OPENCORE · 2027</span>
+          <span class="mono-sm" style="color:var(--outline);">AGPL-3.0-only</span>
+        </div>
+        <div class="card-body">
+          <h3 class="title-md">Hoja de Ruta de Ingeniería Cívica 2027</h3>
+          <ul class="body-md" style="margin:10px 0 0; padding-left:18px; display:flex; flex-direction:column; gap:6px;">
+            <li><strong>Q1 2027 (Activo):</strong> Unificación canónica en <code>veeduria.swal.network</code> + sistema visual Civic Telemetry + motor Rust Benford.</li>
+            <li><strong>Q2 2027:</strong> Integración diaria de <code>longitudinal_analytics.py</code> en <code>scripts/daily.py</code> y particionamiento Parquet público.</li>
+            <li><strong>Q3 2027:</strong> Espejos cívicos federados y verificación criptográfica de lotes SHA-256.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</Layout>

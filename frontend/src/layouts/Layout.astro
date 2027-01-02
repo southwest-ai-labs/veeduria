@@ -1,0 +1,176 @@
+---
+import '../styles/civic-telemetry.css'
+import ThemePrefs from '../components/ThemePrefs.svelte'
+
+interface Props {
+  title: string
+  description?: string
+  activePath: '/' | '/benford' | '/longitudinal' | '/diagnostico' | '/api-mcp'
+  snapshotLabel?: string
+}
+
+const {
+  title,
+  description = 'Observatorio cívico de código abierto para la auditoría estadística de la contratación pública SECOP II: muro de telemetría, Ley de Benford en Rust, análisis longitudinal y servidor MCP 2026-07-28.',
+  activePath,
+  snapshotLabel
+} = Astro.props
+
+const canonicalUrl = new URL(activePath, 'https://veeduria.swal.network').toString()
+const fullTitle = `${title} · VeedurIA`
+
+const navItems = [
+  { href: '/', label: 'Muro de Telemetría', short: 'Muro', icon: 'radar' },
+  { href: '/benford', label: 'Ley de Benford', short: 'Benford', icon: 'bar_chart' },
+  { href: '/longitudinal', label: 'Análisis Longitudinal', short: 'Longitudinal', icon: 'timeline' },
+  { href: '/diagnostico', label: 'Diagnóstico Público', short: 'Diagnóstico', icon: 'verified_user' },
+  { href: '/api-mcp', label: 'API / MCP', short: 'API / MCP', icon: 'terminal' }
+] as const
+---
+<!doctype html>
+<html lang="es-CO" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#070D19" media="(prefers-color-scheme: dark)" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_CO" />
+    <meta property="og:site_name" content="VeedurIA" />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
+      rel="stylesheet"
+    />
+
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem('veeduria:theme')
+          const theme = saved === 'dark' || saved === 'light'
+            ? saved
+            : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          document.documentElement.setAttribute('data-theme', theme)
+        } catch {
+          document.documentElement.setAttribute('data-theme', 'light')
+        }
+      })()
+    </script>
+  </head>
+  <body>
+    <a href="#contenido-principal" class="skip-link">Saltar al contenido principal</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand-group">
+          <a href="/" class="brand-link" aria-label="VeedurIA — Inicio">
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <rect x="2" y="2" width="24" height="24" rx="6" stroke="var(--primary)" stroke-width="2" />
+              <circle cx="14" cy="14" r="6" stroke="var(--outline)" stroke-width="1.5" stroke-dasharray="3 2" />
+              <circle cx="14" cy="14" r="2.75" fill="var(--verified-teal)" />
+            </svg>
+            <span>VeedurIA</span>
+          </a>
+          <span class="badge badge-teal brand-pill" role="status">OpenCore · Acceso Libre</span>
+        </div>
+
+        <nav aria-label="Navegación principal" class="primary-nav">
+          {navItems.map(item => (
+            <a
+              href={item.href}
+              class="nav-link"
+              aria-current={activePath === item.href ? 'page' : undefined}
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+
+        <div class="header-actions">
+          <span class="node-pill" title="Nodo de telemetría cívica SWAL">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span>nodo: swal/civic-lab/co</span>
+          </span>
+          <ThemePrefs client:load />
+        </div>
+      </div>
+    </header>
+
+    <main id="contenido-principal" class="container">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div>
+            <div class="brand-link">
+              <svg width="22" height="22" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+                <rect x="2" y="2" width="24" height="24" rx="6" stroke="var(--primary)" stroke-width="2" />
+                <circle cx="14" cy="14" r="2.75" fill="var(--verified-teal)" />
+              </svg>
+              <span>VeedurIA</span>
+            </div>
+            <p class="body-md" style="margin-top:10px; max-width:44ch;">
+              Observatorio cívico de código abierto para la auditoría estadística de la contratación pública (SECOP II / OCDS).
+              Sin cuentas, sin muros de registro y sin fines comerciales.
+            </p>
+            {snapshotLabel && (
+              <p class="mono-sm" style="margin-top:8px; color:var(--outline);">
+                Último corte verificado: {snapshotLabel}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <h3 class="title-md">Fuentes Oficiales (SECOP II)</h3>
+            <ul class="footer-links">
+              <li><a href="https://www.datos.gov.co/d/p6dx-8zbt" target="_blank" rel="noopener noreferrer">Procesos SECOP II (p6dx-8zbt) ↗</a></li>
+              <li><a href="https://www.datos.gov.co/d/jbjy-vk9h" target="_blank" rel="noopener noreferrer">Contratos Electrónicos (jbjy-vk9h) ↗</a></li>
+              <li><a href="/api-mcp">Catálogo de Datasets &amp; MCP 2026-07-28</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 class="title-md">Ecosistema &amp; Gobernanza</h3>
+            <ul class="footer-links">
+              <li><a href="https://github.com/southwest-ai-labs/veeduria" target="_blank" rel="noopener noreferrer">Código fuente (AGPL-3.0-only) ↗</a></li>
+              <li><a href="https://maloca-analytics.swal.network" target="_blank" rel="noopener noreferrer">Maloca Analytics (Inteligencia Empresarial) ↗</a></li>
+              <li><a href="/swal.txt">Créditos y licencia @swal/ui</a></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <span class="mono-sm">veeduria.swal.network · SouthWest AI Labs</span>
+          <span>Las señales estadísticas orientan la revisión documental y no constituyen acusación penal ni prueba de irregularidad por sí solas.</span>
+        </div>
+      </div>
+    </footer>
+
+    <nav aria-label="Navegación móvil" class="mobile-nav">
+      {navItems.map(item => (
+        <a href={item.href} aria-current={activePath === item.href ? 'page' : undefined}>
+          <span class="material-symbols-outlined" aria-hidden="true">{item.icon}</span>
+          <span>{item.short}</span>
+        </a>
+      ))}
+    </nav>
+  </body>
+</html>

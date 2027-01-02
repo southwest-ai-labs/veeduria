@@ -1,0 +1,176 @@
+---
+import Layout from '../layouts/Layout.astro'
+import CodeCopyBlock from '../components/CodeCopyBlock.svelte'
+import { loadSample } from '../data.mjs'
+
+const { dates, manifest } = await loadSample()
+const formatDate = new Intl.DateTimeFormat('es-CO', {
+  timeZone: 'America/Bogota',
+  dateStyle: 'medium',
+  timeStyle: 'short'
+})
+const snapshotLabel = `${formatDate.format(dates[0])} (Bogotá)`
+
+const cliQuickstart = `# 1. Generar snapshot SECOP II + análisis Benford Rust
+python scripts/daily.py
+
+# 2. Iniciar API local + servidor MCP 2026-07-28 (solo lectura)
+python scripts/serve.py --port 8000`
+
+const mcpCurl = `curl -s -X POST "$VEEDURIA_MCP_URL/api/mcp" \\
+  -H "Content-Type: application/json" \\
+  -H "MCP-Protocol-Version: 2026-07-28" \\
+  -H "Mcp-Method: tools/call" \\
+  -H "Mcp-Name: stats" \\
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"stats","arguments":{}}}'`
+
+const datasets = [
+  {
+    file: 'tenders_latest.json',
+    desc: 'Procesos SECOP II validados con identificador CO1.REQ.*, modalidad, departamento y códigos UNSPSC (sin texto libre).',
+    count: manifest?.counts?.tenders ?? '—',
+    sha: manifest?.sha256?.['tenders_latest.json'] ?? null
+  },
+  {
+    file: 'entity_risk_summary.json',
+    desc: 'Agregado de contratos por entidad con monto acumulado, ratio de contratación directa y puntaje de señales.',
+    count: manifest?.counts?.entities ?? '—',
+    sha: manifest?.sha256?.['entity_risk_summary.json'] ?? null
+  },
+  {
+    file: 'price_benchmarks.json',
+    desc: 'Percentiles (P25, mediana, P75) de montos contractuales positivos en COP agrupados por categoría UNSPSC.',
+    count: manifest?.counts?.benchmarks ?? '—',
+    sha: manifest?.sha256?.['price_benchmarks.json'] ?? null
+  },
+  {
+    file: 'analysis.json',
+    desc: 'Resultado del motor Rust de Ley de Benford: frecuencias observadas/esperadas (1–9), chi-cuadrado y p-valor.',
+    count: manifest?.counts?.contracts ?? '—',
+    sha: manifest?.sha256?.['analysis.json'] ?? null
+  }
+]
+
+const mcpTools = [
+  { name: 'stats', endpoint: 'GET /api/stats', desc: 'Resumen agregado del corte actual: conteos, fechas UTC y estado del datalake.', hint: 'readOnlyHint: true' },
+  { name: 'tenders', endpoint: 'GET /api/tenders', desc: 'Listado consultable de procesos recientes con filtro por texto, modalidad o departamento.', hint: 'readOnlyHint: true' },
+  { name: 'entities', endpoint: 'GET /api/entities', desc: 'Indicadores de contratación y señales de riesgo agregadas por entidad pública.', hint: 'readOnlyHint: true' },
+  { name: 'benchmarks', endpoint: 'GET /api/benchmarks', desc: 'Referencias de precios (P25, mediana, P75) por prefijo UNSPSC.', hint: 'readOnlyHint: true' }
+]
+---
+
+<Layout
+  title="API Abierta y MCP"
+  description="Documentación del servidor MCP 2026-07-28 de solo lectura, endpoints REST locales y catálogo de datasets abiertos con verificación SHA-256."
+  activePath="/api-mcp"
+  snapshotLabel={snapshotLabel}
+>
+  <section class="hero">
+    <div class="hero-top">
+      <span class="eyebrow">
+        <span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">terminal</span>
+        INTEROPERABILIDAD · MCP 2026-07-28 · SOLO LECTURA
+      </span>
+      <span class="badge badge-teal mono-sm">Sin llaves · Sin PII</span>
+    </div>
+    <h1 class="display-lg">API Abierta e Integración con Model Context Protocol (MCP)</h1>
+    <p class="body-lg hero-lead">
+      VeedurIA expone una API local de solo lectura y un servidor <strong>MCP 2026-07-28</strong> (con respaldo
+      <code>2025-11-25</code> y <code>2025-06-18</code>) en <code>POST /api/mcp</code> (alias <code>/mcp</code>)
+      para conectar agentes investigativos y herramientas de periodismo de datos.
+    </p>
+  </section>
+
+  <section class="section">
+    <div class="grid-2">
+      <div>
+        <h2 class="headline-md" style="margin-bottom:12px;">Conexión rápida CLI</h2>
+        <CodeCopyBlock client:load label="Shell · Pipeline + Servidor Local" code={cliQuickstart} />
+      </div>
+      <div>
+        <h2 class="headline-md" style="margin-bottom:12px;">Endpoint HTTP / JSON-RPC</h2>
+        <CodeCopyBlock client:load label="cURL · MCP 2026-07-28" code={mcpCurl} />
+      </div>
+    </div>
+    <p class="body-md" style="margin-top:12px;">
+      Define <code>VEEDURIA_MCP_URL</code> apuntando a tu instancia local (puerto <code>8000</code> por defecto) antes de ejecutar el ejemplo.
+    </p>
+  </section>
+
+  <section class="section">
+    <div class="section-header">
+      <div>
+        <span class="eyebrow">TRAZABILIDAD CRIPTOGRÁFICA · manifest.json</span>
+        <h2 class="headline-lg">Catálogo de Conjuntos de Datos Abiertos</h2>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      {datasets.map(ds => (
+        <article class="card">
+          <div class="card-band">
+            <h3 class="mono-md" style="margin:0; font-weight:700;">{ds.file}</h3>
+            <span class="badge badge-neutral mono-sm">{ds.count} registros</span>
+          </div>
+          <div class="card-body">
+            <p class="body-md" style="margin:0 0 12px;">{ds.desc}</p>
+            {ds.sha && (
+              <div class="mono-sm" style="color:var(--outline); word-break:break-all;">
+                <strong>SHA-256:</strong> {ds.sha}
+              </div>
+            )}
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-header">
+      <div>
+        <span class="eyebrow">CATÁLOGO DE HERRAMIENTAS MCP</span>
+        <h2 class="headline-lg">Herramientas Expuestas por el Servidor MCP</h2>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Herramienta MCP</th>
+            <th>Endpoint REST equivalente</th>
+            <th>Descripción</th>
+            <th>Anotación</th>
+          </tr>
+        </thead>
+        <tbody>
+          {mcpTools.map(t => (
+            <tr>
+              <td><code>{t.name}</code></td>
+              <td><code>{t.endpoint}</code></td>
+              <td>{t.desc}</td>
+              <td><span class="badge badge-teal mono-sm">{t.hint}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="card">
+      <div class="card-band">
+        <span class="badge badge-primary">Gobernanza OpenCore</span>
+        <span class="mono-sm">veeduria.swal.network</span>
+      </div>
+      <div class="card-body">
+        <h2 class="headline-md">Espejos Cívicos y Gobernanza OpenCore</h2>
+        <p class="body-md" style="margin:10px 0 0;">
+          Todo el núcleo de extracción Python, el motor estadístico Rust y este observatorio estático se distribuyen bajo
+          licencia <strong>AGPL-3.0-only</strong> en <a href="https://github.com/southwest-ai-labs/veeduria" target="_blank" rel="noopener noreferrer">github.com/southwest-ai-labs/veeduria ↗</a>.
+          No se requieren cuentas de usuario ni suscripciones para consultar el observatorio ni reproducir los lotes diarios.
+        </p>
+      </div>
+    </div>
+  </section>
+</Layout>

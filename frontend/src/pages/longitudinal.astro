@@ -1,0 +1,181 @@
+---
+import Layout from '../layouts/Layout.astro'
+import { loadSample } from '../data.mjs'
+
+const { dates, longitudinal, topBenchmarks, topByVolume, summary, entities } = await loadSample()
+const formatDate = new Intl.DateTimeFormat('es-CO', {
+  timeZone: 'America/Bogota',
+  dateStyle: 'medium',
+  timeStyle: 'short'
+})
+const formatCop = new Intl.NumberFormat('es-CO', {
+  style: 'currency',
+  currency: 'COP',
+  maximumFractionDigits: 0
+})
+const snapshotLabel = `${formatDate.format(dates[2])} (Bogotá)`
+---
+
+<Layout
+  title="Análisis Longitudinal"
+  description="Seguimiento longitudinal de entidades públicas, concentración de contratación directa y benchmarks UNSPSC."
+  activePath="/longitudinal"
+  snapshotLabel={snapshotLabel}
+>
+  <section class="hero">
+    <div class="hero-top">
+      <span class="eyebrow">
+        <span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">timeline</span>
+        IDENTIDAD ESTABLE · CO-NIT · CO-SECOP-ENT · UNSPSC
+      </span>
+      <span class="badge badge-neutral mono-sm">Corte: {snapshotLabel}</span>
+    </div>
+    <h1 class="display-lg">Análisis Longitudinal de Concentración Contractual</h1>
+    <p class="body-lg hero-lead">
+      Conciliación de entidades mediante identificadores estables (<code>CO-NIT</code> / <code>CO-SECOP-ENT</code>)
+      y comparación de precios de referencia (P25, mediana y P75) por código UNSPSC y modalidad contractual.
+    </p>
+  </section>
+
+  <section aria-label="Indicadores longitudinales" class="kpi-grid">
+    {longitudinal ? (
+      <>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Cobertura ID estable</span></div>
+          <div class="kpi-value">{longitudinal.stableIdCoverage}%</div>
+          <div class="kpi-meta">CO-NIT / CO-SECOP-ENT</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Entidades únicas</span></div>
+          <div class="kpi-value">{longitudinal.uniqueEntities}</div>
+          <div class="kpi-meta">Cambios de nombre: {longitudinal.nameDriftCount}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Segmentos comparables</span></div>
+          <div class="kpi-value">{longitudinal.comparableSegmentCount}</div>
+          <div class="kpi-meta">Mínimo n ≥ {longitudinal.minGroupSize}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Grupos pequeños omitidos</span></div>
+          <div class="kpi-value">{longitudinal.omittedSmallGroupCount}</div>
+          <div class="kpi-meta">Colisiones: {longitudinal.nameCollisionCount}</div>
+        </div>
+      </>
+    ) : (
+      <>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Entidades en muestra</span></div>
+          <div class="kpi-value">{entities.length}</div>
+          <div class="kpi-meta">entity_risk_summary.json</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Contratos analizados</span></div>
+          <div class="kpi-value">{summary.totalContracts}</div>
+          <div class="kpi-meta">{formatCop.format(summary.totalContractValue)}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Directa ≥ 80%</span></div>
+          <div class="kpi-value">{summary.directEntitiesCount}</div>
+          <div class="kpi-meta">Entidades con alta concentración directa</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Benchmarks UNSPSC</span></div>
+          <div class="kpi-value">{topBenchmarks.length}</div>
+          <div class="kpi-meta">Grupos con n ≥ 2 contratos</div>
+        </div>
+      </>
+    )}
+  </section>
+
+  {!longitudinal && (
+    <div class="callout callout-teal" style="margin-top:20px;">
+      <span class="material-symbols-outlined" aria-hidden="true">info</span>
+      <div>
+        <strong>Serie longitudinal en consolidación:</strong> Aún no se ha generado <code>data/datalake/longitudinal_analytics.json</code>
+        en esta corrida. Ejecuta <code>python scripts/longitudinal_analytics.py</code> para poblar los indicadores multianuales;
+        mientras tanto se muestran los datos verificados de <code>entity_risk_summary.json</code> y <code>price_benchmarks.json</code>.
+      </div>
+    </div>
+  )}
+
+  <section class="section">
+    <div class="section-header">
+      <div>
+        <span class="eyebrow">VOLUMEN Y MODALIDAD · entity_risk_summary.json</span>
+        <h2 class="headline-lg">Entidades con Mayor Monto Acumulado y Ratio de Contratación Directa</h2>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Entidad Pública</th>
+            <th class="num">Contratos</th>
+            <th class="num">Monto Acumulado (COP)</th>
+            <th>Cuota Directa</th>
+            <th class="num">Puntaje Riesgo</th>
+          </tr>
+        </thead>
+        <tbody>
+          {topByVolume.map(e => {
+            const directPct = Math.round(e.directContractingRatio * 100)
+            return (
+              <tr>
+                <td><strong>{e.entityName}</strong></td>
+                <td class="num">{e.contractCount}</td>
+                <td class="num"><strong>{formatCop.format(e.totalValue)}</strong></td>
+                <td style="min-width:160px;">
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <div class="meter">
+                      <div class={`meter-fill ${directPct >= 80 ? 'amber' : 'teal'}`} style={`width:${directPct}%`}></div>
+                    </div>
+                    <span class="mono-sm">{directPct}%</span>
+                  </div>
+                </td>
+                <td class="num">{e.avgRiskScore.toFixed(1)}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-header">
+      <div>
+        <span class="eyebrow">REFERENCIAS DE PRECIOS · price_benchmarks.json</span>
+        <h2 class="headline-lg">Distribución de Montos por Categoría UNSPSC</h2>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Código UNSPSC</th>
+            <th class="num">Muestra (n)</th>
+            <th class="num">Percentil 25 (COP)</th>
+            <th class="num">Mediana P50 (COP)</th>
+            <th class="num">Percentil 75 (COP)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {topBenchmarks.map(b => (
+            <tr>
+              <td><code>{b.bucket}</code></td>
+              <td class="num">{b.sampleCount}</td>
+              <td class="num">{formatCop.format(b.p25Amount)}</td>
+              <td class="num"><strong>{formatCop.format(b.medianAmount)}</strong></td>
+              <td class="num">{formatCop.format(b.p75Amount)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="body-md" style="margin-top:12px;">
+      Los valores reflejan montos contractuales totales positivos sin ajuste por cantidad, plazo o unidad de medida.
+    </p>
+  </section>
+</Layout>

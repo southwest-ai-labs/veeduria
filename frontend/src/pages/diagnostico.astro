@@ -1,0 +1,191 @@
+---
+import Layout from '../layouts/Layout.astro'
+import CodeCopyBlock from '../components/CodeCopyBlock.svelte'
+import { loadSample } from '../data.mjs'
+
+const { dates, territories, summary, rows } = await loadSample()
+const formatDate = new Intl.DateTimeFormat('es-CO', {
+  timeZone: 'America/Bogota',
+  dateStyle: 'medium',
+  timeStyle: 'short'
+})
+const formatCop = new Intl.NumberFormat('es-CO', {
+  style: 'currency',
+  currency: 'COP',
+  maximumFractionDigits: 0
+})
+const snapshotLabel = `${formatDate.format(dates[0])} (Bogotá)`
+const sampleId = rows[0]?.id ?? 'CO1.REQ.0000000'
+const secopBase = 'https://www.datos.gov.co/resource/p6dx-8zbt.json'
+const secopQuery = `curl -s "${secopBase}?id_del_proceso=${sampleId}" | python -m json.tool`
+const missingAmount = rows.length - summary.withAmountCount
+const missingDeadline = rows.length - summary.withDeadlineCount
+---
+
+<Layout
+  title="Diagnóstico Público de Integridad"
+  description="Diagnóstico ciudadano de calidad de datos, completitud OCDS y semáforo territorial sobre SECOP II."
+  activePath="/diagnostico"
+  snapshotLabel={snapshotLabel}
+>
+  <section class="hero">
+    <div class="hero-top">
+      <span class="eyebrow">
+        <span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">verified_user</span>
+        CALIDAD DE DATOS · INTEGRIDAD OCDS / SECOP II
+      </span>
+      <span class="badge badge-neutral mono-sm">Corte: {snapshotLabel}</span>
+    </div>
+    <h1 class="display-lg">Diagnóstico Público de Integridad y Calidad de Datos</h1>
+    <p class="body-lg hero-lead">
+      Auditoría de completitud de campos clave (presupuesto base positivo y fecha límite), plazos cortos de
+      presentación (&lt; 5 días) y trazabilidad por departamento sobre la muestra reciente de SECOP II.
+    </p>
+  </section>
+
+  <section aria-label="Resumen de calidad de datos" class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label"><span>Completitud OCDS</span></div>
+      <div class="kpi-value">{summary.completenessPct}%</div>
+      <div class="kpi-meta">Presupuesto + fecha límite informados</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label"><span>Departamentos cubiertos</span></div>
+      <div class="kpi-value">{summary.regionsCovered}</div>
+      <div class="kpi-meta">{rows.length} procesos consultables</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label"><span>Plazos &lt; 5 días</span></div>
+      <div class="kpi-value">{summary.shortDeadlineCount}</div>
+      <div class="kpi-meta">Procesos con cierre inminente</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label"><span>Campos faltantes</span></div>
+      <div class="kpi-value">{missingAmount + missingDeadline}</div>
+      <div class="kpi-meta">{missingAmount} sin monto · {missingDeadline} sin plazo</div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="grid-3">
+      <article class="card">
+        <div class="card-band">
+          <span class="badge badge-amber">Ventana de Oferta</span>
+        </div>
+        <div class="card-body">
+          <h3 class="title-md">Plazos de Licitación Restringidos</h3>
+          <p class="body-md" style="margin:8px 0 0;">
+            Se detectaron <strong>{summary.shortDeadlineCount}</strong> procesos con plazo inferior o igual a 5 días
+            respecto a la fecha de extracción. Las ventanas breves reducen la concurrencia de oferentes y ameritan
+            verificación del cronograma oficial.
+          </p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-band">
+          <span class="badge badge-primary">Integridad de Campos</span>
+        </div>
+        <div class="card-body">
+          <h3 class="title-md">Presupuestos y Fechas Omitidas</h3>
+          <p class="body-md" style="margin:8px 0 0;">
+            <strong>{missingAmount}</strong> procesos carecen de monto positivo en COP y <strong>{missingDeadline}</strong>
+            no reportan fecha límite válida en el campo estructurado. VeedurIA nunca sustituye ausencias con valores inventados.
+          </p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-band">
+          <span class="badge badge-teal">Verificabilidad</span>
+        </div>
+        <div class="card-body">
+          <h3 class="title-md">Trazabilidad de Datos Abiertos</h3>
+          <p class="body-md" style="margin:8px 0 0;">
+            Todos los registros publicados pasan filtro de identificador <code>CO1.REQ.*</code> y omiten campos de texto
+            libre para evitar exposición accidental de datos personales. Cada fila enlaza directamente al JSON de Datos Abiertos.
+          </p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-header">
+      <div>
+        <span class="eyebrow">DESAGREGACIÓN POR DEPARTAMENTO · tenders_latest.json</span>
+        <h2 class="headline-lg">Semáforo Territorial de Calidad e Integridad</h2>
+      </div>
+      <span class="mono-sm" style="color:var(--outline);">{territories.length} filas territoriales</span>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Departamento / Distrito</th>
+            <th class="num">Procesos</th>
+            <th class="num">Publicados</th>
+            <th>Completitud OCDS</th>
+            <th class="num">Plazos &lt; 5d</th>
+            <th class="num">Presupuesto Acumulado</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {territories.map(t => (
+            <tr>
+              <td><strong>{t.region}</strong></td>
+              <td class="num">{t.total}</td>
+              <td class="num">{t.published}</td>
+              <td style="min-width:150px;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div class="meter">
+                    <div
+                      class={`meter-fill ${t.completenessPct >= 85 ? 'teal' : t.completenessPct >= 60 ? 'amber' : 'rose'}`}
+                      style={`width:${t.completenessPct}%`}
+                    ></div>
+                  </div>
+                  <span class="mono-sm">{t.completenessPct}%</span>
+                </div>
+              </td>
+              <td class="num">{t.shortDeadline}</td>
+              <td class="num">{t.totalBudget > 0 ? formatCop.format(t.totalBudget) : '—'}</td>
+              <td>
+                <span class={`badge ${t.integrityStatus === 'Verificado' ? 'badge-teal' : t.integrityStatus === 'Observación' ? 'badge-amber' : 'badge-rose'}`}>
+                  {t.integrityStatus}
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-header">
+      <div>
+        <span class="eyebrow">PROTOCOLO DE VERIFICACIÓN CIUDADANA</span>
+        <h2 class="headline-lg">Cómo contrastar un hallazgo en el portal oficial del SECOP II</h2>
+      </div>
+    </div>
+
+    <div class="grid-sidebar">
+      <div class="card">
+        <div class="card-body">
+          <ol class="body-md" style="margin:0; padding-left:20px; display:flex; flex-direction:column; gap:12px;">
+            <li><strong>Copia el identificador oficial:</strong> toma el código <code>CO1.REQ.*</code> directamente desde el Muro de Telemetría.</li>
+            <li><strong>Consulta el registro crudo en Datos Abiertos:</strong> verifica que la modalidad, estado y presupuesto coincidan con el endpoint oficial <code>p6dx-8zbt</code>.</li>
+            <li><strong>Revisa el expediente completo en SECOP II:</strong> descarga estudios previos, pliegos de condiciones y adendas antes de concluir si una alerta estadística refleja una restricción injustificada.</li>
+            <li><strong>Documenta con citas reproducibles:</strong> usa el botón <em>Copiar cita</em> de cada tarjeta para preservar fecha de corte y URL oficial.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div>
+        <CodeCopyBlock client:load label="Consulta directa Datos Abiertos (Socrata JSON)" code={secopQuery} />
+      </div>
+    </div>
+  </section>
+</Layout>
